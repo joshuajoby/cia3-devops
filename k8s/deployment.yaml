@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cia3-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: cia3-app
+  template:
+    metadata:
+      labels:
+        app: cia3-app
+    spec:
+      containers:
+        - name: cia3-app
+          image: joshuajob/cia3-app:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 5000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi

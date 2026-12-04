@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: cia3-app
+  labels:
+    app: cia3-app
+spec:
+  type: NodePort
+  selector:
+    app: cia3-app
+  ports:
+    - name: http
+      port: 80
+      targetPort: 5000

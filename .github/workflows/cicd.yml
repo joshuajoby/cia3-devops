@@ -1,0 +1,51 @@
+name: CI-CD
+on:
+  push:
+    branches: [main]
+env:
+  IMAGE: ${{ secrets.joshuajob }}/cia3-app
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -v
+
+  build-and-push:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
+
+  deploy:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: helm/kind-action@v1
+      - name: Deploy to Kubernetes
+        run: |
+          sed -i "s|image: .*|image: $IMAGE:${{ github.sha }}|" k8s/deployment.yaml
+          kubectl apply -f k8s/
+          kubectl rollout status deployment/cia3-app --timeout=180s
+          kubectl get pods,svc
+      - name: Smoke test
+        run: |
+          kubectl port-forward svc/cia3-app 8080:80 &
+          sleep 5
+          curl --fail http://localhost:8080/health
